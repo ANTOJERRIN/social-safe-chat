@@ -2,19 +2,23 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 
 interface Message {
   id: string;
   text: string;
   sender: "bot" | "user";
   timestamp: Date;
-  type?: "text" | "platform-selection" | "confirmation";
+  type?: "text" | "platform-selection" | "issue-input" | "person-input" | "university-selection" | "confirmation";
 }
 
 const ChatBot = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
-  const [chatStage, setChatStage] = useState<"greeting" | "platform-selection" | "confirmation">("greeting");
+  const [issueDetails, setIssueDetails] = useState<string>("");
+  const [personInvolved, setPersonInvolved] = useState<string>("");
+  const [selectedUniversity, setSelectedUniversity] = useState<string | null>(null);
+  const [chatStage, setChatStage] = useState<"greeting" | "platform-selection" | "issue-input" | "person-input" | "university-selection" | "confirmation">("greeting");
 
   useEffect(() => {
     // Initial greeting message
@@ -48,11 +52,98 @@ const ChatBot = () => {
     
     setMessages(prev => [...prev, userMessage]);
     
-    // Add bot confirmation message
+    // Add bot question about issue
+    setTimeout(() => {
+      const questionMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: `Thank you for selecting ${platform}. Can you please describe what was the issue you encountered?`,
+        sender: "bot",
+        timestamp: new Date(),
+        type: "text"
+      };
+      
+      setMessages(prev => [...prev, questionMessage]);
+      setChatStage("issue-input");
+    }, 1000);
+  };
+
+  const handleIssueSubmit = (issue: string) => {
+    setIssueDetails(issue);
+    
+    // Add user issue message
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      text: issue,
+      sender: "user",
+      timestamp: new Date(),
+      type: "text"
+    };
+    
+    setMessages(prev => [...prev, userMessage]);
+    
+    // Add bot question about person
+    setTimeout(() => {
+      const questionMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: "Thank you for providing the details. Can you tell me who was involved in this incident?",
+        sender: "bot",
+        timestamp: new Date(),
+        type: "text"
+      };
+      
+      setMessages(prev => [...prev, questionMessage]);
+      setChatStage("person-input");
+    }, 1000);
+  };
+
+  const handlePersonSubmit = (person: string) => {
+    setPersonInvolved(person);
+    
+    // Add user person message
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      text: person,
+      sender: "user",
+      timestamp: new Date(),
+      type: "text"
+    };
+    
+    setMessages(prev => [...prev, userMessage]);
+    
+    // Add bot university selection message
+    setTimeout(() => {
+      const questionMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: "Thank you for the information. Please select your university so we can direct your report to the appropriate support team:",
+        sender: "bot",
+        timestamp: new Date(),
+        type: "text"
+      };
+      
+      setMessages(prev => [...prev, questionMessage]);
+      setChatStage("university-selection");
+    }, 1000);
+  };
+
+  const handleUniversitySelection = (university: string, url: string) => {
+    setSelectedUniversity(university);
+    
+    // Add user selection message
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      text: university,
+      sender: "user",
+      timestamp: new Date(),
+      type: "text"
+    };
+    
+    setMessages(prev => [...prev, userMessage]);
+    
+    // Add final confirmation with redirect
     setTimeout(() => {
       const confirmationMessage: Message = {
         id: (Date.now() + 1).toString(),
-        text: `Thank you for reporting this incident on ${platform}. I have successfully tagged this case as cyberbullying and it has been forwarded to the appropriate safety team for review. Your report helps make the internet a safer place for everyone.`,
+        text: `Perfect! Your cyberbullying report has been successfully tagged and documented. You will now be redirected to ${university}'s support portal for further assistance.`,
         sender: "bot",
         timestamp: new Date(),
         type: "confirmation"
@@ -60,6 +151,11 @@ const ChatBot = () => {
       
       setMessages(prev => [...prev, confirmationMessage]);
       setChatStage("confirmation");
+      
+      // Redirect to university after 3 seconds
+      setTimeout(() => {
+        window.open(url, '_blank');
+      }, 3000);
     }, 1500);
   };
 
@@ -132,6 +228,91 @@ const ChatBot = () => {
             </div>
           ))}
         </div>
+
+        {/* Issue Input */}
+        {chatStage === "issue-input" && (
+          <div className="p-4 border-t animate-fade-in">
+            <p className="text-sm text-muted-foreground mb-3 text-center">
+              Describe the cyberbullying issue:
+            </p>
+            <div className="space-y-3">
+              <Input
+                placeholder="Please describe what happened..."
+                value={issueDetails}
+                onChange={(e) => setIssueDetails(e.target.value)}
+                className="w-full"
+              />
+              <Button
+                onClick={() => handleIssueSubmit(issueDetails)}
+                disabled={!issueDetails.trim()}
+                className="w-full bg-primary hover:bg-primary/90"
+                size="lg"
+              >
+                Submit Issue Details
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Person Input */}
+        {chatStage === "person-input" && (
+          <div className="p-4 border-t animate-fade-in">
+            <p className="text-sm text-muted-foreground mb-3 text-center">
+              Who was involved in this incident?
+            </p>
+            <div className="space-y-3">
+              <Input
+                placeholder="Name or description of the person involved..."
+                value={personInvolved}
+                onChange={(e) => setPersonInvolved(e.target.value)}
+                className="w-full"
+              />
+              <Button
+                onClick={() => handlePersonSubmit(personInvolved)}
+                disabled={!personInvolved.trim()}
+                className="w-full bg-primary hover:bg-primary/90"
+                size="lg"
+              >
+                Submit Person Details
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* University Selection */}
+        {chatStage === "university-selection" && (
+          <div className="p-4 border-t animate-fade-in">
+            <p className="text-sm text-muted-foreground mb-3 text-center">
+              Select your university:
+            </p>
+            <div className="space-y-2">
+              <Button
+                onClick={() => handleUniversitySelection("AI University", "https://aipowered8.wordpress.com/")}
+                className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium"
+                size="lg"
+              >
+                <span className="mr-2">🎓</span>
+                AI University
+              </Button>
+              <Button
+                onClick={() => handleUniversitySelection("Vibe University", "https://vibe-uni-spotlight.lovable.app")}
+                className="w-full bg-gradient-to-r from-pink-600 to-orange-600 hover:from-pink-700 hover:to-orange-700 text-white font-medium"
+                size="lg"
+              >
+                <span className="mr-2">✨</span>
+                Vibe University
+              </Button>
+              <Button
+                onClick={() => handleUniversitySelection("Infinity University", "https://infinite-university-i94dhtf.gamma.site/")}
+                className="w-full bg-gradient-to-r from-green-600 to-teal-600 hover:from-green-700 hover:to-teal-700 text-white font-medium"
+                size="lg"
+              >
+                <span className="mr-2">♾️</span>
+                Infinity University
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Platform Selection */}
         {chatStage === "platform-selection" && !selectedPlatform && (
