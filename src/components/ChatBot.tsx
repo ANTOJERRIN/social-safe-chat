@@ -1,162 +1,72 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
 interface Message {
-  id: string;
   text: string;
   sender: "bot" | "user";
   timestamp: Date;
-  type?: "text" | "platform-selection" | "issue-input" | "person-input" | "university-selection" | "confirmation";
 }
 
+const message = (sender: Message["sender"], text: string): Message => ({
+  sender,
+  text,
+  timestamp: new Date(),
+});
+
+const greeting = () => message(
+  "bot",
+  "I can help you prepare a cyberbullying report. This draft stays in this chat. Choose the platform where it happened."
+);
+
 const ChatBot = () => {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
-  const [issueDetails, setIssueDetails] = useState<string>("");
-  const [personInvolved, setPersonInvolved] = useState<string>("");
-  const [selectedUniversity, setSelectedUniversity] = useState<string | null>(null);
-  const [chatStage, setChatStage] = useState<"greeting" | "platform-selection" | "issue-input" | "person-input" | "university-selection" | "confirmation">("greeting");
+  const [messages, setMessages] = useState<Message[]>(() => [greeting()]);
+  const [issueDetails, setIssueDetails] = useState("");
+  const [personInvolved, setPersonInvolved] = useState("");
+  const [university, setUniversity] = useState<{ name: string; url: string } | null>(null);
+  const [chatStage, setChatStage] = useState<"platform-selection" | "issue-input" | "person-input" | "university-selection" | "confirmation">("platform-selection");
+  const transcript = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Initial greeting message
-    const initialMessage: Message = {
-      id: "1",
-      text: "Hello! I'm JAPV, your cyberbullying reporting assistant. I'm here to help you report cyberbullying incidents. Please select the platform where you encountered cyberbullying:",
-      sender: "bot",
-      timestamp: new Date(),
-      type: "text"
-    };
-    
-    setMessages([initialMessage]);
-    
-    // Show platform selection after a short delay
-    setTimeout(() => {
-      setChatStage("platform-selection");
-    }, 1000);
-  }, []);
+    const log = transcript.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [messages]);
+
+  const addTurn = (answer: string, reply: string) => {
+    const turn = [message("user", answer), message("bot", reply)];
+    setMessages(previous => [...previous, ...turn]);
+  };
 
   const handlePlatformSelection = (platform: string) => {
-    setSelectedPlatform(platform);
-    
-    // Add user selection message
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      text: platform,
-      sender: "user",
-      timestamp: new Date(),
-      type: "text"
-    };
-    
-    setMessages(prev => [...prev, userMessage]);
-    
-    // Add bot question about issue
-    setTimeout(() => {
-      const questionMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: `Thank you for selecting ${platform}. Can you please describe what was the issue you encountered?`,
-        sender: "bot",
-        timestamp: new Date(),
-        type: "text"
-      };
-      
-      setMessages(prev => [...prev, questionMessage]);
-      setChatStage("issue-input");
-    }, 1000);
+    addTurn(platform, `What happened on ${platform}?`);
+    setChatStage("issue-input");
   };
 
   const handleIssueSubmit = (issue: string) => {
-    setIssueDetails(issue);
-    
-    // Add user issue message
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      text: issue,
-      sender: "user",
-      timestamp: new Date(),
-      type: "text"
-    };
-    
-    setMessages(prev => [...prev, userMessage]);
-    
-    // Add bot question about person
-    setTimeout(() => {
-      const questionMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: "Thank you for providing the details. Can you tell me who was involved in this incident?",
-        sender: "bot",
-        timestamp: new Date(),
-        type: "text"
-      };
-      
-      setMessages(prev => [...prev, questionMessage]);
-      setChatStage("person-input");
-    }, 1000);
+    if (!issue.trim()) return;
+    addTurn(issue.trim(), "Who was involved in this incident?");
+    setChatStage("person-input");
   };
 
   const handlePersonSubmit = (person: string) => {
-    setPersonInvolved(person);
-    
-    // Add user person message
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      text: person,
-      sender: "user",
-      timestamp: new Date(),
-      type: "text"
-    };
-    
-    setMessages(prev => [...prev, userMessage]);
-    
-    // Add bot university selection message
-    setTimeout(() => {
-      const questionMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: "Thank you for the information. Please select your university so we can direct your report to the appropriate support team:",
-        sender: "bot",
-        timestamp: new Date(),
-        type: "text"
-      };
-      
-      setMessages(prev => [...prev, questionMessage]);
-      setChatStage("university-selection");
-    }, 1000);
+    if (!person.trim()) return;
+    addTurn(person.trim(), "Choose a university to see its website for next steps.");
+    setChatStage("university-selection");
   };
 
-  const handleUniversitySelection = (university: string, url: string) => {
-    setSelectedUniversity(university);
-    
-    // Add user selection message
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      text: university,
-      sender: "user",
-      timestamp: new Date(),
-      type: "text"
-    };
-    
-    setMessages(prev => [...prev, userMessage]);
-    
-    // Add final confirmation with redirect
-    setTimeout(() => {
-      const confirmationMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: `Perfect! Your cyberbullying report has been successfully tagged and documented. You will now be redirected to ${university}'s support portal for further assistance.`,
-        sender: "bot",
-        timestamp: new Date(),
-        type: "confirmation"
-      };
-      
-      setMessages(prev => [...prev, confirmationMessage]);
-      setChatStage("confirmation");
-      
-      // Redirect to university after 3 seconds
-      setTimeout(() => {
-        window.open(url, '_blank');
-      }, 3000);
-    }, 1500);
+  const handleUniversitySelection = (name: string, url: string) => {
+    setUniversity({ name, url });
+    addTurn(name, "Your draft is ready to review above. To submit a report, contact your university directly.");
+    setChatStage("confirmation");
+  };
+
+  const startOver = () => {
+    setMessages([greeting()]);
+    setIssueDetails("");
+    setPersonInvolved("");
+    setUniversity(null);
+    setChatStage("platform-selection");
   };
 
   const getPlatformIcon = (platform: string) => {
@@ -202,10 +112,10 @@ const ChatBot = () => {
         </div>
 
         {/* Chat Messages */}
-        <div className="h-96 overflow-y-auto p-4 space-y-3 bg-chat-background">
+        <div ref={transcript} role="log" aria-label="Report conversation" className="h-96 overflow-y-auto p-4 space-y-3 bg-chat-background">
           {messages.map((message, index) => (
             <div
-              key={message.id}
+              key={index}
               className={`flex ${message.sender === "bot" ? "justify-start" : "justify-end"} animate-slide-up`}
               style={{ animationDelay: `${index * 0.1}s` }}
             >
@@ -315,7 +225,7 @@ const ChatBot = () => {
         )}
 
         {/* Platform Selection */}
-        {chatStage === "platform-selection" && !selectedPlatform && (
+        {chatStage === "platform-selection" && (
           <div className="p-4 border-t animate-fade-in">
             <p className="text-sm text-muted-foreground mb-3 text-center">
               Select the platform:
@@ -336,14 +246,17 @@ const ChatBot = () => {
           </div>
         )}
 
-        {/* Confirmation Badge */}
-        {chatStage === "confirmation" && selectedPlatform && (
-          <div className="p-4 border-t animate-fade-in">
-            <div className="flex items-center justify-center">
-              <Badge variant="secondary" className="bg-accent text-accent-foreground">
-                ✅ Case Tagged as Cyberbullying
-              </Badge>
-            </div>
+        {chatStage === "confirmation" && university && (
+          <div className="p-4 border-t space-y-3">
+            <p role="status" className="text-sm">Draft ready. Nothing has been submitted.</p>
+            <Button asChild className="w-full">
+              <a href={university.url} target="_blank" rel="noopener noreferrer">
+                Visit {university.name} website
+              </a>
+            </Button>
+            <Button variant="outline" className="w-full" onClick={startOver}>
+              Clear draft and start over
+            </Button>
           </div>
         )}
       </Card>
